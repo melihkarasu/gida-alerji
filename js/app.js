@@ -1,3 +1,13 @@
+/* Standalone Runtime Shim (gida-alerji) — zero-backend, zero-login, localStorage-only via VibeRuntime */
+window.__VIBE_STANDALONE__ = true;
+window.__VIBE_APP_ID__ = "gida-alerji";
+if (typeof window.isLoggedIn !== 'function') window.isLoggedIn = function () { return false; };
+if (typeof window.getCurrentUser !== 'function') window.getCurrentUser = function () { return null; };
+if (typeof window.syncAppUserData !== 'function') window.syncAppUserData = async function () { return null; };
+if (typeof window.saveAppUserData !== 'function') window.saveAppUserData = async function (aid, k, v) {
+  return window.VibeRuntime ? window.VibeRuntime.storage.set(aid, k, v) : false;
+};
+
 const DEFAULT_ALLERGENS = [
           { id: 'gluten', label: 'Gluten / Buğday' },
           { id: 'milk', label: 'Süt / Laktoz' },
@@ -14,7 +24,7 @@ const DEFAULT_ALLERGENS = [
 
         function initAllergenProfile() {
           try {
-            const raw = localStorage.getItem('gida_alerjen_profilim');
+            const raw = localStorage.getItem('vibe_user_allergens');
             userAllergens = raw ? JSON.parse(raw) : ['gluten', 'peanuts'];
           } catch(e) {
             userAllergens = ['gluten', 'peanuts'];
@@ -31,7 +41,7 @@ const DEFAULT_ALLERGENS = [
                 type="button" 
                 onclick="toggleAllergen('${a.id}')"
                 class="px-3 py-1.5 rounded-lg border font-medium transition cursor-pointer flex items-center gap-1.5 ${active ? 'bg-rose-50 border-rose-300 text-rose-700 shadow-2xs font-bold' : 'bg-white border-mistral-hairline text-mistral-slate hover:bg-mistral-cream'}">
-                <span>${active ? '⚠️' : '○'}</span> ${a.label}
+                <span>${active ? '' : '○'}</span> ${a.label}
               </button>
             `;
           }).join('');
@@ -62,51 +72,7 @@ const DEFAULT_ALLERGENS = [
         }
 
         function saveAllergens() {
-          localStorage.setItem('gida_alerjen_profilim', JSON.stringify(userAllergens));
-        }
-
-        // Standalone: OpenFoodFacts dogrudan (backend proxy yok, CORS-acik)
-        async function fetchFoodInfo(input) {
-          const isBarcode = /^[0-9]{8,14}$/.test(input);
-          let url = '';
-          if (isBarcode) {
-            url = 'https://world.openfoodfacts.org/api/v2/product/' + encodeURIComponent(input) + '.json';
-          } else {
-            url = 'https://world.openfoodfacts.org/cgi/search.pl?search_terms=' + encodeURIComponent(input.slice(0, 60)) + '&search_simple=1&action=process&json=1&page_size=12';
-          }
-
-          const response = await fetch(url);
-          if (!response.ok) throw new Error('Gida veri tabanina ulasilamadi (HTTP ' + response.status + ')');
-          const data = await response.json();
-
-          let products = [];
-          if (isBarcode) {
-            if (data.status === 1 && data.product) products = [data.product];
-          } else if (data.products) {
-            products = data.products;
-          }
-
-          const formatted = products.map(p => ({
-            code: p.code || '',
-            name: p.product_name || p.product_name_tr || p.product_name_en || 'Isimsiz Urun',
-            brands: p.brands || 'Bilinmiyor',
-            image: p.image_front_url || p.image_url || 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400&auto=format&fit=crop&q=80',
-            nutriscore: (p.nutriscore_grade || '').toUpperCase() || '?',
-            ecoscore: (p.ecoscore_grade || '').toUpperCase() || '?',
-            allergens: (p.allergens_tags || []).map(a => a.replace(/^[a-z]{2}:/, '')),
-            allergensHierarchy: p.allergens_hierarchy || [],
-            ingredientsText: p.ingredients_text_tr || p.ingredients_text || 'Icerik bilgisi bulunamadi',
-            categories: p.categories || '',
-            nutriments: {
-              energyKcal: (p.nutriments && (p.nutriments['energy-kcal_100g'] || p.nutriments['energy-kcal'])) || 0,
-              fat: (p.nutriments && p.nutriments['fat_100g']) || 0,
-              sugar: (p.nutriments && p.nutriments['sugars_100g']) || 0,
-              proteins: (p.nutriments && p.nutriments['proteins_100g']) || 0,
-              salt: (p.nutriments && p.nutriments['salt_100g']) || 0
-            }
-          }));
-
-          return { success: true, count: formatted.length, products: formatted };
+          localStorage.setItem('vibe_user_allergens', JSON.stringify(userAllergens));
         }
 
         async function searchFood() {
@@ -120,7 +86,10 @@ const DEFAULT_ALLERGENS = [
           resultsBox.innerHTML = '';
 
           try {
-            const data = await fetchFoodInfo(input);
+            const isBarcode = /^[0-9]{8,14}$/.test(input);
+            const queryParam = isBarcode ? `barcode=${encodeURIComponent(input)}` : `q=${encodeURIComponent(input)}`;
+            const res = await fetch(`/api/food/search?${queryParam}`);
+            const data = await res.json();
 
             loading.classList.add('hidden');
 
@@ -146,7 +115,7 @@ const DEFAULT_ALLERGENS = [
                   <!-- ALERJEN ALARMI (Eğer eşleşme varsa) -->
                   ${isDanger ? `
                     <div class="p-4 rounded-xl bg-rose-50 border border-rose-300 text-rose-800 flex items-start gap-3">
-                      <span class="text-2xl shrink-0">🚨</span>
+                      <span class="text-2xl shrink-0"><svg class="w-6 h-6 inline-block shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span>
                       <div>
                         <strong class="text-sm font-bold block">DİKKAT: Alerji Profilinizle Eşleşen Madde Tespit Edildi!</strong>
                         <p class="text-xs text-rose-700 mt-0.5">
@@ -156,7 +125,7 @@ const DEFAULT_ALLERGENS = [
                     </div>
                   ` : `
                     <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2">
-                      <span>✓</span>
+                      <span><svg class="w-4 h-4 inline-block shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
                       <span>Kişisel alerji profilinizle doğrudan eşleşen kritik bir içerik bulunamadı.</span>
                     </div>
                   `}
