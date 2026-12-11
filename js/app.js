@@ -8,6 +8,16 @@ if (typeof window.saveAppUserData !== 'function') window.saveAppUserData = async
   return window.VibeRuntime ? window.VibeRuntime.storage.set(aid, k, v) : false;
 };
 
+// XSS Prevention: HTML escape utility
+function escapeHtml(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
 const DEFAULT_ALLERGENS = [
           { id: 'gluten', label: 'Gluten / Buğday' },
           { id: 'milk', label: 'Süt / Laktoz' },
@@ -39,7 +49,7 @@ const DEFAULT_ALLERGENS = [
             return `
               <button 
                 type="button" 
-                onclick="toggleAllergen('${a.id}')"
+                data-vibe-onclick="toggleAllergen|t:${a.id}"
                 class="px-3 py-1.5 rounded-lg border font-medium transition cursor-pointer flex items-center gap-1.5 ${active ? 'bg-rose-50 border-rose-300 text-rose-700 shadow-2xs font-bold' : 'bg-white border-mistral-hairline text-mistral-slate hover:bg-mistral-cream'}">
                 <span>${active ? '' : '○'}</span> ${a.label}
               </button>
@@ -191,7 +201,7 @@ const DEFAULT_ALLERGENS = [
             }).join('');
           } catch(err) {
             loading.classList.add('hidden');
-            resultsBox.innerHTML = '<div class="p-6 text-center text-rose-500 text-sm font-medium">Arama yapılamadı: ' + err.message + '</div>';
+            resultsBox.innerHTML.textContent = "Hata: " + err.message;
           }
         }
 
@@ -201,3 +211,4 @@ const DEFAULT_ALLERGENS = [
         }
 
         document.addEventListener('DOMContentLoaded', initAllergenProfile);
+window.toggleAllergen = toggleAllergen;

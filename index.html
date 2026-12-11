@@ -47,7 +47,7 @@
               Hassas olduğunuz alerjenleri seçin; sorguladığınız ürünlerde eşleşme olursa sistem kırmızı alarm verecektir.
             </p>
           </div>
-          <button onclick="saveAllergens()" class="px-3.5 py-1.5 rounded-md text-mistral-ink font-boldbg-mistral-cream hover:bg-mistral-cream-deeper text-mistral-ink border border-mistral-beige-deep text-xs font-semibold transition shrink-0">
+          <button data-vibe-onclick="saveAllergens" class="px-3.5 py-1.5 rounded-md text-mistral-ink font-boldbg-mistral-cream hover:bg-mistral-cream-deeper text-mistral-ink border border-mistral-beige-deep text-xs font-semibold transition shrink-0">
             Kaydet (Tarayıcıda Sakla)
           </button>
         </div>
@@ -58,8 +58,8 @@
         </div>
 
         <div class="flex items-center gap-2 pt-1">
-          <input type="text" id="custom-allergen-input" placeholder="Özel alerjen ekle (örn: çilek, susam)..." onkeydown="if(event.key==='Enter') addCustomAllergen()" class="px-3 py-1.5 rounded-lg bg-white border border-mistral-hairline text-xs text-mistral-ink focus:outline-none focus:border-mistral-orange">
-          <button onclick="addCustomAllergen()" class="px-3 py-1.5 rounded-lg text-mistral-ink font-boldbg-mistral-cream hover:bg-mistral-cream-deeper text-mistral-ink border border-mistral-beige-deep text-xs font-medium transition">Ekle</button>
+          <input type="text" id="custom-allergen-input" placeholder="Özel alerjen ekle (örn: çilek, susam)..." data-vibe-onkeydown="enter|addCustomAllergen" class="px-3 py-1.5 rounded-lg bg-white border border-mistral-hairline text-xs text-mistral-ink focus:outline-none focus:border-mistral-orange">
+          <button data-vibe-onclick="addCustomAllergen" class="px-3 py-1.5 rounded-lg text-mistral-ink font-boldbg-mistral-cream hover:bg-mistral-cream-deeper text-mistral-ink border border-mistral-beige-deep text-xs font-medium transition">Ekle</button>
         </div>
       </div>
 
@@ -71,13 +71,13 @@
               type="text" 
               id="food-search-input" 
               placeholder="Ürün adı veya 8-13 haneli barkod numarası girin (örn: Nutella, 3017620422003, Ülker, Eti)..." 
-              onkeydown="if(event.key==='Enter') searchFood()"
+              data-vibe-onkeydown="enter|searchFood"
               class="w-full pl-10 pr-4 py-2.5 rounded-lg bg-white border border-mistral-hairline text-sm text-mistral-ink placeholder:text-mistral-stone focus:outline-none focus:border-mistral-orange transition">
             <span class="absolute left-3.5 top-3 text-mistral-stone text-sm"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span>
           </div>
           <button 
             type="button" 
-            onclick="searchFood()" 
+            data-vibe-onclick="searchFood" 
             class="px-5 py-2.5 rounded-md bg-mistral-orange hover:bg-mistral-orange-deep text-white text-xs font-medium transition shadow-xs flex items-center justify-center gap-1.5 cursor-pointer">
             <span>Ürünü Tara</span> &rarr;
           </button>
@@ -86,10 +86,10 @@
         <!-- Popüler Örnekler -->
         <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-mistral-hairline text-xs">
           <span class="text-mistral-stone font-medium mr-1">Örnek Ürünler:</span>
-          <button onclick="quickFood('3017620422003')" class="px-2.5 py-1 rounded-md text-mistral-ink font-boldbg-mistral-cream hover:bg-mistral-cream-deeper text-mistral-ink border border-mistral-beige-deep transition">Nutella (Barkod)</button>
-          <button onclick="quickFood('Eti Karam')" class="px-2.5 py-1 rounded-md text-mistral-ink font-boldbg-mistral-cream hover:bg-mistral-cream-deeper text-mistral-ink border border-mistral-beige-deep transition">Eti Karam</button>
-          <button onclick="quickFood('Sütaş Süt')" class="px-2.5 py-1 rounded-md text-mistral-ink font-boldbg-mistral-cream hover:bg-mistral-cream-deeper text-mistral-ink border border-mistral-beige-deep transition">Sütaş Süt</button>
-          <button onclick="quickFood('Barilla Spaghetti')" class="px-2.5 py-1 rounded-md text-mistral-ink font-boldbg-mistral-cream hover:bg-mistral-cream-deeper text-mistral-ink border border-mistral-beige-deep transition">Barilla Makarna</button>
+          <button data-vibe-onclick="quickFood|s:MzAxNzYyMDQyMjAwMw==" class="px-2.5 py-1 rounded-md text-mistral-ink font-boldbg-mistral-cream hover:bg-mistral-cream-deeper text-mistral-ink border border-mistral-beige-deep transition">Nutella (Barkod)</button>
+          <button data-vibe-onclick="quickFood|s:RXRpIEthcmFt" class="px-2.5 py-1 rounded-md text-mistral-ink font-boldbg-mistral-cream hover:bg-mistral-cream-deeper text-mistral-ink border border-mistral-beige-deep transition">Eti Karam</button>
+          <button data-vibe-onclick="quickFood|s:U8O8dGHFnyBTw7x0" class="px-2.5 py-1 rounded-md text-mistral-ink font-boldbg-mistral-cream hover:bg-mistral-cream-deeper text-mistral-ink border border-mistral-beige-deep transition">Sütaş Süt</button>
+          <button data-vibe-onclick="quickFood|s:QmFyaWxsYSBTcGFnaGV0dGk=" class="px-2.5 py-1 rounded-md text-mistral-ink font-boldbg-mistral-cream hover:bg-mistral-cream-deeper text-mistral-ink border border-mistral-beige-deep transition">Barilla Makarna</button>
         </div>
       </div>
 
