@@ -8,6 +8,16 @@ if (typeof window.saveAppUserData !== 'function') window.saveAppUserData = async
   return window.VibeRuntime ? window.VibeRuntime.storage.set(aid, k, v) : false;
 };
 
+function isGidaStandalone() {
+  if (typeof window !== 'undefined' && window.__VIBE_STANDALONE__ === true) return true;
+  if (typeof window !== 'undefined' && window.VibeRuntime && window.VibeRuntime.isStandalone === true) return true;
+  try {
+    const h = (window.location && window.location.hostname) || '';
+    const p = (window.location && window.location.protocol) || '';
+    return p === 'file:' || h.endsWith('.github.io');
+  } catch (_) { return false; }
+}
+
 // XSS Prevention: HTML escape utility
 function escapeHtml(str) {
     return String(str ?? '')
@@ -44,17 +54,17 @@ const DEFAULT_ALLERGENS = [
 
         function renderAllergenPills() {
           const container = document.getElementById('allergen-pills');
-          container.innerHTML = DEFAULT_ALLERGENS.map(a => {
+          window.vibeSetHTML(container, DEFAULT_ALLERGENS.map(a => {
             const active = userAllergens.includes(a.id);
             return `
               <button 
                 type="button" 
-                data-vibe-onclick="toggleAllergen|t:${a.id}"
+                data-vibe-onclick="toggleAllergen|${window.vibeEncodeToken(a.id)}"
                 class="px-3 py-1.5 rounded-lg border font-medium transition cursor-pointer flex items-center gap-1.5 ${active ? 'bg-rose-50 border-rose-300 text-rose-700 shadow-2xs font-bold' : 'bg-white border-mistral-hairline text-mistral-slate hover:bg-mistral-cream'}">
-                <span>${active ? '' : '○'}</span> ${a.label}
+                <span>${active ? '✓' : '○'}</span> ${escapeHtml(a.label)}
               </button>
             `;
-          }).join('');
+          }).join(''));
         }
 
         function toggleAllergen(id) {
@@ -93,22 +103,52 @@ const DEFAULT_ALLERGENS = [
           if (!input) return;
 
           loading.classList.remove('hidden');
-          resultsBox.innerHTML = '';
+          resultsBox.replaceChildren();
 
           try {
             const isBarcode = /^[0-9]{8,14}$/.test(input);
-            const queryParam = isBarcode ? `barcode=${encodeURIComponent(input)}` : `q=${encodeURIComponent(input)}`;
-            const res = await fetch(`/api/food/search?${queryParam}`);
-            const data = await res.json();
+            let data;
+            if (isGidaStandalone()) {
+              const url = isBarcode
+                ? `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(input)}.json`
+                : `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(input)}&search_simple=1&action=process&json=1&page_size=12`;
+              const res = await fetch(url);
+              const raw = await res.json();
+              const rawProds = isBarcode ? (raw.status === 1 && raw.product ? [raw.product] : []) : (raw.products || []);
+              const products = rawProds.map(p => ({
+                code: p.code || '',
+                name: p.product_name || p.product_name_tr || p.product_name_en || 'İsimsiz Ürün',
+                brands: p.brands || 'Bilinmiyor',
+                image: p.image_front_url || p.image_url || 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400&auto=format&fit=crop&q=80',
+                nutriscore: (p.nutriscore_grade || '').toUpperCase() || '?',
+                ecoscore: (p.ecoscore_grade || '').toUpperCase() || '?',
+                allergens: (p.allergens_tags || []).map(a => a.replace(/^[a-z]{2}:/, '')),
+                allergensHierarchy: p.allergens_hierarchy || [],
+                ingredientsText: p.ingredients_text_tr || p.ingredients_text || 'İçerik bilgisi bulunamadı',
+                categories: p.categories || '',
+                nutriments: {
+                  energyKcal: (p.nutriments && (p.nutriments['energy-kcal_100g'] || p.nutriments['energy-kcal'])) || 0,
+                  fat: (p.nutriments && p.nutriments.fat_100g) || 0,
+                  sugar: (p.nutriments && p.nutriments.sugars_100g) || 0,
+                  proteins: (p.nutriments && p.nutriments.proteins_100g) || 0,
+                  salt: (p.nutriments && p.nutriments.salt_100g) || 0
+                }
+              }));
+              data = { success: true, count: products.length, products };
+            } else {
+              const queryParam = isBarcode ? `barcode=${encodeURIComponent(input)}` : `q=${encodeURIComponent(input)}`;
+              const res = await fetch(`/api/food/search?${queryParam}`);
+              data = await res.json();
+            }
 
             loading.classList.add('hidden');
 
             if (!data.success || !data.products || data.products.length === 0) {
-              resultsBox.innerHTML = '<div class="p-8 text-center rounded-xl bg-white border border-mistral-hairline text-mistral-slate text-sm font-medium">Bu aramayla eşleşen ürün bulunamadı.</div>';
+              window.vibeSetHTML(resultsBox, '<div class="p-8 text-center rounded-xl bg-white border border-mistral-hairline text-mistral-slate text-sm font-medium">Bu aramayla eşleşen ürün bulunamadı.</div>');
               return;
             }
 
-            resultsBox.innerHTML = data.products.map(p => {
+            window.vibeSetHTML(resultsBox, data.products.map(p => {
               // Alerjen kontrolü: Üründeki alerjenlerle kullanıcının profili eşleşiyor mu?
               const productAllergens = (p.allergens || []).map(a => a.toLowerCase());
               const ingredientsLower = (p.ingredientsText || '').toLowerCase();
@@ -129,7 +169,7 @@ const DEFAULT_ALLERGENS = [
                       <div>
                         <strong class="text-sm font-bold block">DİKKAT: Alerji Profilinizle Eşleşen Madde Tespit Edildi!</strong>
                         <p class="text-xs text-rose-700 mt-0.5">
-                          Bu ürün hassas olduğunuz şu alerjenleri içeriyor olabilir: <strong>${triggeredAllergens.join(', ').toUpperCase()}</strong>
+                          Bu ürün hassas olduğunuz şu alerjenleri içeriyor olabilir: <strong>${escapeHtml(triggeredAllergens.join(', ').toUpperCase())}</strong>
                         </p>
                       </div>
                     </div>
@@ -142,23 +182,23 @@ const DEFAULT_ALLERGENS = [
 
                   <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
                     <div class="md:col-span-3 aspect-square rounded-xl overflow-hidden bg-mistral-cream border border-mistral-beige-deep flex items-center justify-center p-2">
-                      <img src="${p.image}" alt="${p.name}" class="w-full h-full object-contain">
+                      <img src="${/^https?:\/\//i.test(String(p.image || '')) ? escapeHtml(p.image) : ''}" alt="${escapeHtml(p.name)}" class="w-full h-full object-contain">
                     </div>
 
                     <div class="md:col-span-9 space-y-3">
                       <div class="flex flex-wrap items-center justify-between gap-2">
                         <div>
-                          <span class="text-xs font-semibold text-mistral-stone uppercase tracking-wider">${p.brands}</span>
-                          <h3 class="text-xl sm:text-2xl font-bold font-editorial text-mistral-ink">${p.name}</h3>
+                          <span class="text-xs font-semibold text-mistral-stone uppercase tracking-wider">${escapeHtml(p.brands)}</span>
+                          <h3 class="text-xl sm:text-2xl font-bold font-editorial text-mistral-ink">${escapeHtml(p.name)}</h3>
                         </div>
 
                         <!-- Nutri-Score & Eko Skor Rozetleri -->
                         <div class="flex items-center gap-2">
                           <span class="px-3 py-1 rounded-lg text-xs font-black bg-white border border-mistral-hairline shadow-2xs font-mono">
-                            Nutri-Score: <span class="text-mistral-orange">${p.nutriscore}</span>
+                            Nutri-Score: <span class="text-mistral-orange">${escapeHtml(p.nutriscore)}</span>
                           </span>
                           <span class="px-3 py-1 rounded-lg text-xs font-black bg-white border border-mistral-hairline shadow-2xs font-mono">
-                            Eko-Puan: <span class="text-emerald-600">${p.ecoscore}</span>
+                            Eko-Puan: <span class="text-emerald-600">${escapeHtml(p.ecoscore)}</span>
                           </span>
                         </div>
                       </div>
@@ -167,7 +207,7 @@ const DEFAULT_ALLERGENS = [
                       <div class="text-xs text-mistral-slate">
                         <strong class="text-mistral-ink block mb-0.5">İçindekiler:</strong>
                         <p class="leading-relaxed bg-mistral-canvas/80 p-3 rounded-lg border border-mistral-hairline-soft font-mono text-[11px]">
-                          ${p.ingredientsText}
+                          ${escapeHtml(p.ingredientsText)}
                         </p>
                       </div>
 
@@ -198,10 +238,10 @@ const DEFAULT_ALLERGENS = [
                   </div>
                 </div>
               `;
-            }).join('');
+            }).join(''));
           } catch(err) {
             loading.classList.add('hidden');
-            resultsBox.innerHTML.textContent = "Hata: " + err.message;
+            resultsBox.textContent = "Hata: " + err.message;
           }
         }
 
